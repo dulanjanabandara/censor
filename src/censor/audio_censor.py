@@ -1,7 +1,10 @@
+from pathlib import Path
 from typing import Any, TypedDict
 
 import whisperx
 from better_profanity import profanity
+from pydub import AudioSegment
+from pydub.generators import Sine
 from rich import print_json
 from typing_extensions import NotRequired
 
@@ -75,8 +78,79 @@ class AudioCensor:
 
         return word_segments
       
-ac = AudioCensor()
-words  = ac.transcribe_audio("./test-censor-1.m4a")
+    def mute_audio(
+        self,
+        input_path: str,
+        output_path: str,
+        word_segments: list[Word],
+        beep: bool = False,
+    ) -> None:
+        """Silence or beep over flagged words, then export the edited audio."""
+        audio = AudioSegment.from_file(input_path)
+        mute_intervals: list[tuple[int, int]] = []
 
-# print_json(data=words)
-print_json(data=ac.detect_profanity(words))
+        for segment in word_segments:
+            if not segment.get("flagged", False):
+                continue
+
+            start_ms = max(0, round(segment["start"] * 1000))
+            end_ms = min(len(audio), round(segment["end"] * 1000))
+            if start_ms < end_ms:
+                mute_intervals.append((start_ms, end_ms))
+
+        merged_intervals: list[tuple[int, int]] = []
+        for start_ms, end_ms in sorted(mute_intervals):
+            if merged_intervals and start_ms <= merged_intervals[-1][1]:
+                previous_start, previous_end = merged_intervals[-1]
+                merged_intervals[-1] = (previous_start, max(previous_end, end_ms))
+            else:
+                merged_intervals.append((start_ms, end_ms))
+
+        output_audio = audio
+        if merged_intervals:
+            output_audio = audio[:merged_intervals[0][0]]
+            for index, (start_ms, end_ms) in enumerate(merged_intervals):
+                if index > 0:
+                    output_audio += audio[merged_intervals[index - 1][1]:start_ms]
+                if beep:
+                    replacement = Sine(
+                        1000,
+                        sample_rate=audio.frame_rate,
+                    ).to_audio_segment(
+                        duration=end_ms - start_ms,
+                        volume=-3,
+                    )
+                else:
+                    replacement = AudioSegment.silent(
+                        duration=end_ms - start_ms,
+                        frame_rate=audio.frame_rate,
+                    )
+                replacement = replacement.set_channels(audio.channels).set_sample_width(
+                    audio.sample_width,
+                )
+                output_audio += replacement
+            output_audio += audio[merged_intervals[-1][1]:]
+
+        output_format = Path(output_path).suffix.lstrip(".").lower()
+        if not output_format:
+            raise ValueError("output_path must have a file extension")
+        if output_format == "m4a":
+            output_format = "mp4"
+
+        output_audio.export(output_path, format=output_format)
+    
+    
+    
+    
+if __name__ == "__main__":
+    ac = AudioCensor()
+    words = ac.transcribe_audio("./sample.m4a")
+
+    ac.mute_audio(
+        input_path="./sample.m4a",
+        output_path="./sample-censored.m4a",
+        word_segments=ac.detect_profanity(words),
+        beep=True,
+    )
+
+    print_json(data=ac.detect_profanity(words))
