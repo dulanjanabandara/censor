@@ -338,6 +338,7 @@ dependencies = [
     { name = "fastapi", version = "0.165.0", source = { registry = "https://pypi.org/simple" }, extra = ["all"], marker = "python_full_version >= '3.11'" },
     { name = "pydub" },
     { name = "rich" },
+    { name = "scalar-fastapi" },
     { name = "typing-extensions" },
     { name = "whisperx" },
 ]
@@ -348,6 +349,7 @@ requires-dist = [
     { name = "fastapi", extras = ["all"], specifier = ">=0.162.5" },
     { name = "pydub", specifier = ">=0.25.1" },
     { name = "rich", specifier = ">=15.0.0" },
+    { name = "scalar-fastapi", specifier = ">=1.13.0" },
     { name = "typing-extensions", specifier = ">=4.0.0" },
     { name = "whisperx", specifier = ">=3.8.6" },
 ]
@@ -4100,6 +4102,21 @@ wheels = [
     { url = "https://files.pythonhosted.org/packages/8e/3f/73ccf82579412b4a71c4ca673f10b5f1f888d7cf5af7fe24f27d30307be4/safetensors-0.8.0-cp310-abi3-win32.whl", hash = "sha256:2ddf52eac562eda224f99acfa7889d02968c1fd59a5b011ae7d8137c37e9c02d", size = 342401, upload-time = "2026-06-09T07:52:28.895Z" },
     { url = "https://files.pythonhosted.org/packages/1b/6d/3fba214c1e5e0f69991677ec3bc17023f0421776975e1de0c682dca475e2/safetensors-0.8.0-cp310-abi3-win_amd64.whl", hash = "sha256:096ec1a98435df7beb08853bb5aa9081a84f23d0adc67ed1a0a10550f608373f", size = 355540, upload-time = "2026-06-09T07:52:27.832Z" },
     { url = "https://files.pythonhosted.org/packages/8d/fc/7eedc3510d97878876e32774eebbeb61c43f148a96e915c84229a3e967aa/safetensors-0.8.0-cp310-abi3-win_arm64.whl", hash = "sha256:f7838e5135a406ad3e02efdcb8cf2e5397d368b0154537c4fec682dbc544d452", size = 340500, upload-time = "2026-06-09T07:52:26.745Z" },
+]
+
+[[package]]
+name = "scalar-fastapi"
+version = "1.13.0"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "fastapi", version = "0.162.5", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.11'" },
+    { name = "fastapi", version = "0.165.0", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.11'" },
+    { name = "pydantic" },
+    { name = "typing-extensions" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/2b/30/c570470c650e01fd06c3d6df65a08b40e0ab6ed1563a9c920f9a1dc178f5/scalar_fastapi-1.13.0.tar.gz", hash = "sha256:9de5b9b974c12f4a7f18cf6677473da06a82a23756472d76e989892fa512960f", size = 12319, upload-time = "2026-11-30T12:55:59.489Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/00/8e/ab69427b98adeef39b861dcd0931f75cd3111c439929aaf49e60b7c56866/scalar_fastapi-1.13.0-py3-none-any.whl", hash = "sha256:eca756c29071557e0260a5542c1fd443170ca7fe9e853315359d1ee55c8a73a1", size = 9189, upload-time = "2026-11-30T12:55:58.239Z" },
 ]
 
 [[package]]

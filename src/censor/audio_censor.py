@@ -5,7 +5,8 @@ import whisperx
 from better_profanity import profanity
 from pydub import AudioSegment
 from pydub.generators import Sine
-from rich import print_json
+
+# from rich import print_json
 from typing_extensions import NotRequired
 
 
@@ -83,7 +84,7 @@ class AudioCensor:
         input_path: str,
         output_path: str,
         word_segments: list[Word],
-        beep: bool = False,
+        beep: bool = True,
     ) -> None:
         """Silence or beep over flagged words, then export the edited audio."""
         audio = AudioSegment.from_file(input_path)
@@ -142,15 +143,15 @@ class AudioCensor:
     
     
     
-if __name__ == "__main__":
-    ac = AudioCensor()
-    words = ac.transcribe_audio("./sample.m4a")
+# if __name__ == "__main__":
+#     ac = AudioCensor()
+#     words = ac.transcribe_audio("./sample.m4a")
 
-    ac.mute_audio(
-        input_path="./sample.m4a",
-        output_path="./sample-censored.m4a",
-        word_segments=ac.detect_profanity(words),
-        beep=True,
-    )
+#     ac.mute_audio(
+#         input_path="./sample.m4a",
+#         output_path="./sample-censored.m4a",
+#         word_segments=ac.detect_profanity(words),
+#         beep=True,
+#     )
 
-    print_json(data=ac.detect_profanity(words))
+#     print_json(data=ac.detect_profanity(words))
