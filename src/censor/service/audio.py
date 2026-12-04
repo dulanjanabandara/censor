@@ -4,7 +4,7 @@ from fastapi import HTTPException, UploadFile, status
 from sqlmodel.ext.asyncio.session import AsyncSession
 
 from censor.audio_censor import AudioCensor
-from censor.database.models import Audio
+from censor.database.models import Audio, User
 from censor.utils import get_file_path, save_file
 
 
@@ -17,7 +17,7 @@ class AudioService:
         return await self.session.get(Audio, audio_id)
 
 
-    async def add_audio(self, file: UploadFile) -> Audio:
+    async def add_audio(self, file: UploadFile, user: User) -> Audio:
         if not file.filename:
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
@@ -31,6 +31,7 @@ class AudioService:
         audio = Audio(
             file_path=file.filename,
             censored_file_path=f"censored_{file.filename}",
+            user_id=user.id
         )
         self.session.add(audio)
         await self.session.commit()

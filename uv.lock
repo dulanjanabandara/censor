@@ -432,6 +432,7 @@ name = "censor"
 version = "0.1.0"
 source = { editable = "." }
 dependencies = [
+    { name = "alembic" },
     { name = "asyncpg" },
     { name = "better-profanity" },
     { name = "fastapi", version = "0.162.5", source = { registry = "https://pypi.org/simple" }, extra = ["all"], marker = "python_full_version < '3.11'" },
@@ -454,6 +455,7 @@ dependencies = [
 
 [package.metadata]
 requires-dist = [
+    { name = "alembic", specifier = ">=1.20.1" },
     { name = "asyncpg", specifier = ">=0.32.0" },
     { name = "better-profanity", specifier = ">=0.7.0" },
     { name = "fastapi", extras = ["all"], specifier = ">=0.162.5" },

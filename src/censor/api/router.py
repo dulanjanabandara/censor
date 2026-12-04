@@ -4,7 +4,7 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, HTTPException, Request, UploadFile, status
 from fastapi.security import OAuth2PasswordRequestForm
 
-from censor.api.dependencies import AudioServiceDep, UserServiceDep, UserDep
+from censor.api.dependencies import AudioServiceDep, UserDep, UserServiceDep
 from censor.api.schemas import AudioRead, TokenData, UserCreate, UserRead
 
 router = APIRouter()
@@ -42,6 +42,11 @@ async def login_user(
     return {"access_token": access_token, "token_type": "bearer"}
 
 
+@router.get("/audio", response_model=list[AudioRead])
+async def read_all_audios(service: AudioServiceDep, user: UserDep):
+    return user.audios
+
+
 @router.get("/audio/{audio_id}", response_model=AudioRead)
 async def read_audio(audio_id: UUID, service: AudioServiceDep, user: UserDep):
     audio = await service.get_audio(audio_id)
@@ -56,9 +61,10 @@ async def read_audio(audio_id: UUID, service: AudioServiceDep, user: UserDep):
 async def submit_audio(
     request: Request,
     audio_file: UploadFile,
-    service: AudioServiceDep
+    service: AudioServiceDep,
+    user: UserDep
 ):
-    audio = await service.add_audio(audio_file)
+    audio = await service.add_audio(audio_file, user)
     # audio, filename = AudioService(session).add_audio(audio_file)
 
     # return {
