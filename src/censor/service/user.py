@@ -19,7 +19,7 @@ class UserService:
     async def get_user_by_id(self, user_id: UUID) -> User | None:
         return await self.session.get(User, user_id)
 
-    async def add_user(self, email: str, password: str) -> User:
+    async def add_user(self, name: str, email: str, password: str) -> User:
         # existing_user = await self.session.exec(
         #     select(User).where(User.email == email),
         # )
@@ -27,6 +27,7 @@ class UserService:
         #     raise ValueError("A user with this email already exists")
 
         user = User(
+            name=name,
             email=email,
             password_hash=await run_in_threadpool(password_context.hash, password),
         )

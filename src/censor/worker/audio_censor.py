@@ -1,8 +1,12 @@
+from sqlalchemy.orm import sessionmaker
+from censor.config import settings
+from sqlmodel import create_engine, Session
 from pathlib import Path
 from typing import Any, TypedDict
 
 import whisperx
 from better_profanity import profanity
+from celery import Task
 from pydub import AudioSegment
 from pydub.generators import Sine
 
@@ -16,9 +20,9 @@ class Word(TypedDict):
     end: float
     score: float
     flagged: NotRequired[bool]
-    
-    
-class AudioCensor:
+
+
+class AudioCensor(Task):
     """Transcribe and align audio using models loaded once per instance."""
 
     def __init__(
@@ -35,23 +39,39 @@ class AudioCensor:
         self.compute_type: str = compute_type
         self.batch_size: int = batch_size
 
-        self._asr_model: Any = whisperx.load_model(
-            self.model_name,
-            self.device,
-            compute_type=self.compute_type,
-        )
-        self._alignment_model: Any
-        self._alignment_metadata: Any
-        (
-            self._alignment_model,
-            self._alignment_metadata,
-        ) = whisperx.load_align_model(
-            language_code=self.language,
-            device=self.device,
+        # self._asr_model: Any = whisperx.load_model(
+        #     self.model_name,
+        #     self.device,
+        #     compute_type=self.compute_type,
+        # )
+        # self._alignment_model, self._alignment_metadata = whisperx.load_align_model(
+        #     language_code=self.language,
+        #     device=self.device,
+        # )
+
+        self._asr_model: Any = None
+        self._alignment_model, self._alignment_metadata = None, None
+        self.engine = create_engine(url=settings.DB_URL.replace("asyncpg", "psycopg2"))
+        self.session_local = sessionmaker(
+            bind=self.engine, class_=Session, expire_on_commit=False
         )
 
     def transcribe_audio(self, audio_path: str) -> list[Word]:
         """Return timestamped, word-aligned transcript segments for an audio file."""
+
+        if self._asr_model is None:
+            self._asr_model = whisperx.load_model(
+                self.model_name,
+                self.device,
+                compute_type=self.compute_type,
+            )
+
+        if self._alignment_model is None or self._alignment_metadata is None:
+            self._alignment_model, self._alignment_metadata = whisperx.load_align_model(
+                language_code=self.language,
+                device=self.device,
+            )
+
         audio = whisperx.load_audio(audio_path)
 
         transcription = self._asr_model.transcribe(
@@ -71,14 +91,14 @@ class AudioCensor:
         # return transcription
         # return aligned_transcription
         return aligned_transcription["word_segments"]
-    
+
     def detect_profanity(self, word_segments: list[Word]) -> list[Word]:
         """Mark each word segment according to the profanity filter."""
         for segment in word_segments:
             segment["flagged"] = profanity.contains_profanity(segment["word"])
 
         return word_segments
-      
+
     def mute_audio(
         self,
         input_path: str,
@@ -109,10 +129,10 @@ class AudioCensor:
 
         output_audio = audio
         if merged_intervals:
-            output_audio = audio[:merged_intervals[0][0]]
+            output_audio = audio[: merged_intervals[0][0]]
             for index, (start_ms, end_ms) in enumerate(merged_intervals):
                 if index > 0:
-                    output_audio += audio[merged_intervals[index - 1][1]:start_ms]
+                    output_audio += audio[merged_intervals[index - 1][1] : start_ms]
                 if beep:
                     replacement = Sine(
                         1000,
@@ -130,7 +150,7 @@ class AudioCensor:
                     audio.sample_width,
                 )
                 output_audio += replacement
-            output_audio += audio[merged_intervals[-1][1]:]
+            output_audio += audio[merged_intervals[-1][1] :]
 
         output_format = Path(output_path).suffix.lstrip(".").lower()
         if not output_format:
@@ -139,10 +159,8 @@ class AudioCensor:
             output_format = "mp4"
 
         output_audio.export(output_path, format=output_format)
-    
-    
-    
-    
+
+
 # if __name__ == "__main__":
 #     ac = AudioCensor()
 #     words = ac.transcribe_audio("./sample.m4a")

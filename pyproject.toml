@@ -23,6 +23,9 @@ dependencies = [
     "asyncpg>=0.32.0",
     "pyjwt>=2.15.1",
     "alembic>=1.20.1",
+    "redis>=8.1.0",
+    "celery>=5.7.0",
+    "psycopg2>=2.9.13",
 ]
 
 [tool.fastapi]
@@ -31,3 +34,11 @@ entrypoint = "censor.main:app"
 [build-system]
 requires = ["uv_build>=0.13.0,<0.14.0"]
 build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "poethepoet>=0.49.0",
+]
+
+[tool.poe.tasks]
+worker = "celery -A censor.worker.task worker --loglevel=info --pool=solo"

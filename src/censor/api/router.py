@@ -19,7 +19,7 @@ async def register_user(
     user: UserCreate,
     service: UserServiceDep,
 ) -> UserRead:
-    created_user = await service.add_user(user.email, user.password)
+    created_user = await service.add_user(user.name, user.email, user.password)
     return UserRead.model_validate(created_user)
 
 
