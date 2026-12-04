@@ -1,16 +1,67 @@
 from typing import Annotated
+from uuid import UUID
 
-from fastapi import Depends
+import jwt
+from fastapi import Depends, HTTPException, status
+from fastapi.security import OAuth2PasswordBearer
 from sqlmodel.ext.asyncio.session import AsyncSession
 
+from censor.config import settings
+from censor.database.models import User
 from censor.database.session import get_session
 from censor.service.audio import AudioService
+from censor.service.user import UserService
 
+oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/token")
+
+SessionDep = Annotated[AsyncSession, Depends(get_session)]
 
 def get_audio_service(
-    session: AsyncSession = Depends(get_session),  # noqa: B008
+    session: SessionDep
 ) -> AudioService:
     return AudioService(session) 
 
 
+def get_user_service(
+    session: SessionDep
+) -> UserService:
+    return UserService(session)
+
 AudioServiceDep = Annotated[AudioService, Depends(get_audio_service)]
+UserServiceDep = Annotated[UserService, Depends(get_user_service)]
+
+
+async def get_current_user(
+    token: Annotated[str, Depends(oauth2_scheme)],
+    service: UserServiceDep,
+) -> User:
+    credentials_exception = HTTPException(
+        status_code=status.HTTP_401_UNAUTHORIZED,
+        detail="Could not validate credentials",
+        headers={"WWW-Authenticate": "Bearer"},
+    )
+
+    try:
+        payload = jwt.decode(
+            token,
+            settings.JWT_SECRET,
+            algorithms=[settings.JWT_ALGORITHM],
+        )
+        
+        subject = payload.get("sub")
+        
+        if not isinstance(subject, str):
+            raise credentials_exception
+        
+        user_id = UUID(subject)
+    except (jwt.InvalidTokenError, ValueError) as error:
+        raise credentials_exception from error
+
+    user = await service.get_user_by_id(user_id)
+    if user is None:
+        raise credentials_exception
+
+    return user
+
+
+UserDep = Annotated[User, Depends(get_current_user)]

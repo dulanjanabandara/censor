@@ -1,15 +1,49 @@
+from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, HTTPException, Request, UploadFile, status
+from fastapi import APIRouter, Depends, HTTPException, Request, UploadFile, status
+from fastapi.security import OAuth2PasswordRequestForm
 
-from censor.api.dependencies import AudioServiceDep
-from censor.api.schemas import AudioRead
+from censor.api.dependencies import AudioServiceDep, UserServiceDep, UserDep
+from censor.api.schemas import AudioRead, TokenData, UserCreate, UserRead
 
 router = APIRouter()
 
 
+@router.post(
+    "/register",
+    response_model=UserRead,
+    status_code=status.HTTP_201_CREATED,
+)
+async def register_user(
+    user: UserCreate,
+    service: UserServiceDep,
+) -> UserRead:
+    created_user = await service.add_user(user.email, user.password)
+    return UserRead.model_validate(created_user)
+
+
+@router.post("/token", response_model=TokenData)
+async def login_user(
+    credentials: Annotated[OAuth2PasswordRequestForm, Depends()],
+    service: UserServiceDep,
+):
+    access_token = await service.generate_token(
+        email=credentials.username,
+        password=credentials.password,
+    )
+    if access_token is None:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Incorrect email or password",
+            headers={"WWW-Authenticate": "Bearer"},
+        )
+
+    return {"access_token": access_token, "token_type": "bearer"}
+
+
 @router.get("/audio/{audio_id}", response_model=AudioRead)
-async def read_audio(audio_id: UUID, service: AudioServiceDep):
+async def read_audio(audio_id: UUID, service: AudioServiceDep, user: UserDep):
     audio = await service.get_audio(audio_id)
 
     if not audio:
