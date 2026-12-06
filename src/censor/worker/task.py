@@ -1,45 +1,119 @@
 from uuid import UUID
 
 from celery import Celery
+from sqlmodel import Session
 
 from censor.config import settings
-from censor.database.models import Audio, AudioStatus
+from censor.database.models import Audio, AudioStatus, SoundEffect
 from censor.utils import get_file_path
 from censor.worker.audio_censor import AudioCensor
 
 celery_app = Celery("tasks", broker=settings.BROKER_URL)
 
 
+def _get_audio(session: Session, audio_id: str) -> Audio:
+    audio = session.get(Audio, UUID(audio_id))
+    if audio is None:
+        raise LookupError(f"Audio {audio_id} not found")
+    return audio
+
+
+def _mark_failed(session: Session, audio: Audio) -> None:
+    audio.status = AudioStatus.FAILED
+    session.add(audio)
+    session.commit()
+
+
 @celery_app.task(
     base=AudioCensor,
     bind=True,
-    name="censor.worker.task.censor_audio_task",
+    name="censor.worker.task.transcribe_audio_task",
 )
-def censor_audio_task(self: AudioCensor, id: str) -> None:
+def transcribe_audio_task(self: AudioCensor, audio_id: str) -> None:
     with self.session_local() as session:
-        audio = session.get(Audio, UUID(id))
-        if audio is None:
-            raise LookupError(f"Audio {id} not found")
-
+        audio = _get_audio(session, audio_id)
         audio.status = AudioStatus.PROCESSING
         session.add(audio)
         session.commit()
 
-        input_path = get_file_path(audio.file_path)
-        output_path = get_file_path(f"censored_{audio.file_path}")
+        try:
+            transcription = self.transcribe_audio(get_file_path(audio.file_path))
+        except Exception:
+            _mark_failed(session, audio)
+            raise
+
+        audio.transcription = transcription
+        session.add(audio)
+        session.commit()
+
+
+@celery_app.task(
+    base=AudioCensor,
+    bind=True,
+    name="censor.worker.task.detect_profanity_task",
+)
+def detect_profanity_task(self: AudioCensor, audio_id: str) -> None:
+    with self.session_local() as session:
+        audio = _get_audio(session, audio_id)
+        audio.status = AudioStatus.PROCESSING
+        session.add(audio)
+        session.commit()
+
+        if audio.transcription is None:
+            _mark_failed(session, audio)
+            raise ValueError(f"Audio {audio_id} has no stored transcription")
 
         try:
-            words = self.transcribe_audio(input_path)
-            self.mute_audio(
-                input_path=input_path,
-                output_path=output_path,
-                word_segments=self.detect_profanity(words),
+            audio.transcription = self.detect_profanity(
+                audio.transcription,
+                audio.user_list,
             )
-        except Exception:  # noqa: BLE001
-            audio.status = AudioStatus.FAILED
+        except Exception:
+            _mark_failed(session, audio)
+            raise
 
-        audio.censored_file_path = f"censored_{audio.file_path}"
+        session.add(audio)
+        session.commit()
+
+
+@celery_app.task(
+    base=AudioCensor,
+    bind=True,
+    name="censor.worker.task.render_audio_task",
+)
+def render_audio_task(self: AudioCensor, audio_id: str) -> None:
+    with self.session_local() as session:
+        audio = _get_audio(session, audio_id)
+        audio.status = AudioStatus.PROCESSING
+        session.add(audio)
+        session.commit()
+
+        if audio.transcription is None:
+            _mark_failed(session, audio)
+            raise ValueError(f"Audio {audio_id} has no stored transcription")
+
+        sound_effect_path = None
+        if not audio.use_beep and audio.sound_effect_id is not None:
+            sound_effect = session.get(SoundEffect, audio.sound_effect_id)
+            if sound_effect is None:
+                _mark_failed(session, audio)
+                raise LookupError(f"Sound effect {audio.sound_effect_id} not found")
+            sound_effect_path = get_file_path(sound_effect.file_path)
+
+        output_file_path = f"censored_{audio.file_path}"
+        try:
+            self.render_audio(
+                input_path=get_file_path(audio.file_path),
+                output_path=get_file_path(output_file_path),
+                word_segments=audio.transcription,
+                beep=audio.use_beep,
+                sound_effect_path=sound_effect_path,
+            )
+        except Exception:
+            _mark_failed(session, audio)
+            raise
+
+        audio.censored_file_path = output_file_path
         audio.status = AudioStatus.COMPLETED
-
         session.add(audio)
         session.commit()

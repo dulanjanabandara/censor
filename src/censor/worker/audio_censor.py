@@ -1,25 +1,20 @@
-from sqlalchemy.orm import sessionmaker
-from censor.config import settings
-from sqlmodel import create_engine, Session
 from pathlib import Path
-from typing import Any, TypedDict
+from typing import Any
+from uuid import UUID
 
 import whisperx
 from better_profanity import profanity
 from celery import Task
 from pydub import AudioSegment
 from pydub.generators import Sine
+from sqlalchemy.orm import sessionmaker
+from sqlmodel import Session, create_engine
+
+from censor.config import settings
+from censor.database.models import Audio, AudioStatus
 
 # from rich import print_json
-from typing_extensions import NotRequired
-
-
-class Word(TypedDict):
-    word: str
-    start: float
-    end: float
-    score: float
-    flagged: NotRequired[bool]
+from censor.transcription import Word
 
 
 class AudioCensor(Task):
@@ -51,6 +46,7 @@ class AudioCensor(Task):
 
         self._asr_model: Any = None
         self._alignment_model, self._alignment_metadata = None, None
+        self.punctuation_table = str.maketrans("", "", ".,!?;:()[]{}\"'")
         self.engine = create_engine(url=settings.DB_URL.replace("asyncpg", "psycopg2"))
         self.session_local = sessionmaker(
             bind=self.engine, class_=Session, expire_on_commit=False
@@ -92,21 +88,29 @@ class AudioCensor(Task):
         # return aligned_transcription
         return aligned_transcription["word_segments"]
 
-    def detect_profanity(self, word_segments: list[Word]) -> list[Word]:
+    def detect_profanity(
+        self, word_segments: list[Word], user_list: list[str] | None
+    ) -> list[Word]:
         """Mark each word segment according to the profanity filter."""
         for segment in word_segments:
-            segment["flagged"] = profanity.contains_profanity(segment["word"])
+            # Remove punctuation marks from the word using string translation
+            word = segment["word"].translate(self.punctuation_table)
+
+            segment["flagged"] = profanity.contains_profanity(segment["word"]) or (
+                user_list is not None and word.lower() in user_list
+            )
 
         return word_segments
 
-    def mute_audio(
+    def render_audio(
         self,
         input_path: str,
         output_path: str,
         word_segments: list[Word],
         beep: bool = True,
+        sound_effect_path: str | None = None,
     ) -> None:
-        """Silence or beep over flagged words, then export the edited audio."""
+        """Replace flagged words with a beep, sound effect, or silence."""
         audio = AudioSegment.from_file(input_path)
         mute_intervals: list[tuple[int, int]] = []
 
@@ -129,6 +133,21 @@ class AudioCensor(Task):
 
         output_audio = audio
         if merged_intervals:
+            sound_effect: AudioSegment | None = None
+            if not beep and sound_effect_path is not None:
+                sound_effect = (
+                    AudioSegment.from_file(sound_effect_path)
+                    .set_frame_rate(audio.frame_rate)
+                    .set_channels(audio.channels)
+                    .set_sample_width(audio.sample_width)
+                )
+                if not isinstance(sound_effect, AudioSegment):
+                    raise TypeError(
+                        "sound_effect_path did not produce an audio segment"
+                    )
+                if len(sound_effect) == 0:
+                    raise ValueError("sound_effect_path must contain audio")
+
             output_audio = audio[: merged_intervals[0][0]]
             for index, (start_ms, end_ms) in enumerate(merged_intervals):
                 if index > 0:
@@ -141,6 +160,14 @@ class AudioCensor(Task):
                         duration=end_ms - start_ms,
                         volume=-3,
                     )
+                elif sound_effect is not None:
+                    duration_ms = end_ms - start_ms
+                    repetitions = (duration_ms + len(sound_effect) - 1) // len(
+                        sound_effect
+                    )
+                    replacement = (sound_effect * repetitions)[:duration_ms]
+                    if not isinstance(replacement, AudioSegment):
+                        raise TypeError("sound effect repetition did not produce audio")
                 else:
                     replacement = AudioSegment.silent(
                         duration=end_ms - start_ms,
@@ -159,6 +186,16 @@ class AudioCensor(Task):
             output_format = "mp4"
 
         output_audio.export(output_path, format=output_format)
+
+    def on_failure(self, exc, task_id, args, kwargs, einfo):
+        id = args[0] if args else kwargs.get("id")
+        if id is not None:
+            with self.session_local() as session:
+                audio = session.get(Audio, UUID(id))
+                if audio is not None:
+                    audio.status = AudioStatus.FAILED
+                    session.add(audio)
+                    session.commit()
 
 
 # if __name__ == "__main__":
