@@ -14,7 +14,7 @@ from censor.config import settings
 from censor.database.models import Audio, AudioStatus
 
 # from rich import print_json
-from censor.transcription import Word
+from censor.api.schemas.audio import Word
 
 
 class AudioCensor(Task):

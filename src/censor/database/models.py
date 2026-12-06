@@ -1,19 +1,12 @@
 from datetime import datetime, timezone
-from enum import Enum
 from uuid import UUID, uuid4
 
 from sqlalchemy import Column
 from sqlalchemy.dialects import postgresql
 from sqlmodel import Field, Relationship, SQLModel
 
-from censor.transcription import Word
-
-
-class AudioStatus(Enum):
-    PENDING = "pending"
-    PROCESSING = "processing"
-    COMPLETED = "completed"
-    FAILED = "failed"
+from censor.api.schemas.audio import Word
+from censor.database.enums import AudioStatus
 
 
 class User(SQLModel, table=True):

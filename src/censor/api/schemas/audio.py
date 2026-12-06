@@ -1,10 +1,20 @@
 from datetime import datetime
+from typing import TypedDict
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict
 from sqlmodel import Field
+from typing_extensions import NotRequired
 
-from censor.database.models import AudioStatus
+from censor.database.enums import AudioStatus
+
+
+class Word(TypedDict):
+    word: str
+    start: float
+    end: float
+    score: float
+    flagged: NotRequired[bool]
 
 
 class AudioRead(BaseModel):
