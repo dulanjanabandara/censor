@@ -19,7 +19,7 @@ class SoundEffectService:
         save_file(file)
 
         sound_effect = SoundEffect(
-            name=file.filename.split(".")[0],
+            name=file.filename,
             file_path=file.filename,
             user_id=user.id,
         )

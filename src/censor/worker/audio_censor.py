@@ -92,15 +92,18 @@ class AudioCensor(Task):
         self, word_segments: list[Word], user_list: list[str] | None
     ) -> list[Word]:
         """Mark each word segment according to the profanity filter."""
+        flagged_segments = []
         for segment in word_segments:
             # Remove punctuation marks from the word using string translation
             word = segment["word"].translate(self.punctuation_table)
 
-            segment["flagged"] = profanity.contains_profanity(segment["word"]) or (
-                user_list is not None and word.lower() in user_list
-            )
+            flagged_segment = segment.copy()
+            flagged_segment["flagged"] = profanity.contains_profanity(
+                segment["word"]
+            ) or (user_list is not None and word.lower() in user_list)
+            flagged_segments.append(flagged_segment)
 
-        return word_segments
+        return flagged_segments
 
     def render_audio(
         self,
@@ -141,6 +144,8 @@ class AudioCensor(Task):
                     .set_channels(audio.channels)
                     .set_sample_width(audio.sample_width)
                 )
+                if sound_effect is None:
+                    raise TypeError("sound_effect_path did not produce audio")
                 if not isinstance(sound_effect, AudioSegment):
                     raise TypeError(
                         "sound_effect_path did not produce an audio segment"
