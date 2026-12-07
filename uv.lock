@@ -590,6 +590,7 @@ dependencies = [
     { name = "pyjwt" },
     { name = "redis", version = "8.1.0", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.11'" },
     { name = "redis", version = "8.2.0", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.11'" },
+    { name = "replicate" },
     { name = "rich" },
     { name = "scalar-fastapi" },
     { name = "sqlalchemy", version = "2.0.58", source = { registry = "https://pypi.org/simple" }, extra = ["asyncio"], marker = "python_full_version < '3.11'" },
@@ -622,6 +623,7 @@ requires-dist = [
     { name = "pydub", specifier = ">=0.25.1" },
     { name = "pyjwt", specifier = ">=2.15.1" },
     { name = "redis", specifier = ">=8.1.0" },
+    { name = "replicate", specifier = ">=1.0.7" },
     { name = "rich", specifier = ">=15.0.0" },
     { name = "scalar-fastapi", specifier = ">=1.13.0" },
     { name = "sqlalchemy", extras = ["asyncio"], specifier = ">=2.0.0" },
@@ -4682,6 +4684,21 @@ wheels = [
     { url = "https://files.pythonhosted.org/packages/cb/f7/8e8cbce0d2c9fed4dd9a11a0545e6dfef45534441c266d525deb27153473/regex-2026.11.30-cp313-cp313-win32.whl", hash = "sha256:3efb9413957471c0b4987f9a49bc538147c0451333f3fd8bc880f951af2f0989", size = 271768, upload-time = "2026-11-30T11:43:31.016Z" },
     { url = "https://files.pythonhosted.org/packages/be/72/600131d4dfafeb4b5d25660ce3d2f1c16ebe87bf353ceb9443303408a457/regex-2026.11.30-cp313-cp313-win_amd64.whl", hash = "sha256:0dcdf2884a4a001623fe82ce07e17c4417ed2506189d305a9f8202a6992a8041", size = 282630, upload-time = "2026-11-30T11:43:32.021Z" },
     { url = "https://files.pythonhosted.org/packages/1b/ba/67443f48a277bb12e3632834433814edc51d4e8261d82ac6bdc05427e83f/regex-2026.11.30-cp313-cp313-win_arm64.whl", hash = "sha256:3b314da936f27c86350de7ff6d04bb4d6a65e22cd46e4e0b00b821363783ef32", size = 283000, upload-time = "2026-11-30T11:43:33.621Z" },
+]
+
+[[package]]
+name = "replicate"
+version = "1.0.7"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "httpx" },
+    { name = "packaging" },
+    { name = "pydantic" },
+    { name = "typing-extensions" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/4b/fd/caf6c59a6b8007366bd52ab5a320bf8d828f3860a60039309cfc0e375ec9/replicate-1.0.7.tar.gz", hash = "sha256:d88cb2c37ba39fb370c87fc3291601c67aae64bb918a20a85b5ce399c23ee84c", size = 62226, upload-time = "2025-05-27T11:29:08.111Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/c2/5a/b3aa02a11a33de08e7771579154af3193decfb9d923b30b14c17b4e8bbce/replicate-1.0.7-py3-none-any.whl", hash = "sha256:667c50a9eb83be17de6278ff89483102b3b50f49a2c7fbcaa2e2b14df13816f9", size = 48626, upload-time = "2025-05-27T11:29:06.801Z" },
 ]
 
 [[package]]

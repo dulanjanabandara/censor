@@ -12,6 +12,7 @@ class Settings(BaseSettings):
     R2_SECRET_ACCESS_KEY: str
     R2_BUCKET_NAME: str
     R2_ENDPOINT_URL: str
+    REPLICATE_API_TOKEN: str
 
     model_config = SettingsConfigDict(
         # env_file=Path(__file__).resolve().parents[2] / ".env",

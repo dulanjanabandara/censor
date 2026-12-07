@@ -1,5 +1,6 @@
 import io
 import mimetypes
+from datetime import timedelta
 from typing import BinaryIO
 
 import boto3
@@ -41,6 +42,13 @@ class ObjectStorage:
         self.client.download_fileobj(Bucket=self.bucket_name, Key=key, Fileobj=buf)
         buf.seek(0)
         return buf
+
+    def get_file_url(self, key: str, expiry: timedelta = timedelta(hours=1)) -> str:
+        return self.client.generate_presigned_url(
+            "get_object",
+            Params={"Bucket": self.bucket_name, "Key": key},
+            ExpiresIn=int(expiry.total_seconds()),
+        )
 
     def upload_audio(self, audio: AudioSegment, key: str, format: str) -> None:
         audio_file = io.BytesIO()

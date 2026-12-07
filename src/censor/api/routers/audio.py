@@ -7,6 +7,7 @@ from pydantic import Json
 
 from censor.api.dependencies import AudioServiceDep, UserDep
 from censor.api.schemas.audio import AudioRead, CensorOptions, SubtitleOptions
+from censor.object_storage import storage
 from censor.utils import get_file_path
 
 router = APIRouter(prefix="/audio", tags=["audio"])
@@ -75,6 +76,10 @@ async def download_audio(audio_id: UUID, service: AudioServiceDep):
             status_code=status.HTTP_404_NOT_FOUND, detail="Audio not found"
         )
 
-    path = get_file_path(audio.censored_file_path)
+    # path = get_file_path(audio.censored_file_path)
+    # return FileResponse(path)
 
-    return FileResponse(path)
+    # presigned url
+    url = storage.get_file_url(audio.censored_file_path)
+
+    return {"file_url": url}

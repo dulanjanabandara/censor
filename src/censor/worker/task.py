@@ -37,7 +37,7 @@ def transcribe_audio_task(self: AudioCensor, audio_id: str) -> None:
         session.commit()
 
         try:
-            transcription = self.transcribe_audio(get_file_path(audio.file_path))
+            transcription = self.transcribe_audio(audio.file_path)
         except Exception:
             _mark_failed(session, audio)
             raise

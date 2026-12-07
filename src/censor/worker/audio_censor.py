@@ -7,6 +7,7 @@ from better_profanity import profanity
 from celery import Task
 from pydub import AudioSegment
 from pydub.generators import Sine
+from replicate.client import Client
 from sqlalchemy.orm import sessionmaker
 from sqlmodel import Session, create_engine
 
@@ -28,11 +29,12 @@ class AudioCensor(Task):
         compute_type: str = "int8",
         batch_size: int = 4,
     ) -> None:
-        self.model_name: str = model_name
-        self.language: str = language
-        self.device: str = device
-        self.compute_type: str = compute_type
-        self.batch_size: int = batch_size
+        # self.model_name: str = model_name
+        # self.language: str = language
+        # self.device: str = device
+        # self.compute_type: str = compute_type
+        # self.batch_size: int = batch_size
+        self.replicate_client = Client(settings.REPLICATE_API_TOKEN)
 
         # self._asr_model: Any = whisperx.load_model(
         #     self.model_name,
@@ -44,8 +46,8 @@ class AudioCensor(Task):
         #     device=self.device,
         # )
 
-        self._asr_model: Any = None
-        self._alignment_model, self._alignment_metadata = None, None
+        # self._asr_model: Any = None
+        # self._alignment_model, self._alignment_metadata = None, None
         self.punctuation_table = str.maketrans("", "", ".,!?;:()[]{}\"'")
         self.engine = create_engine(url=settings.DB_URL.replace("asyncpg", "psycopg2"))
         self.session_local = sessionmaker(
@@ -53,40 +55,17 @@ class AudioCensor(Task):
         )
 
     def transcribe_audio(self, audio_path: str) -> list[Word]:
-        """Return timestamped, word-aligned transcript segments for an audio file."""
+        url = storage.get_file_url(audio_path)
 
-        if self._asr_model is None:
-            self._asr_model = whisperx.load_model(
-                self.model_name,
-                self.device,
-                compute_type=self.compute_type,
-            )
-
-        if self._alignment_model is None or self._alignment_metadata is None:
-            self._alignment_model, self._alignment_metadata = whisperx.load_align_model(
-                language_code=self.language,
-                device=self.device,
-            )
-
-        audio = whisperx.load_audio(audio_path)
-
-        transcription = self._asr_model.transcribe(
-            audio,
-            batch_size=self.batch_size,
-            language=self.language,
+        output = self.replicate_client.run(
+            "victor-upmeet/whisperx:655845d6190ef70573c669245f245892cd039df4b880a1e3a65852c09252f5cc",
+            input={"audio_file": url, "language": "en", "align_output": True},
         )
-        aligned_transcription = whisperx.align(
-            transcription["segments"],
-            self._alignment_model,
-            self._alignment_metadata,
-            audio,
-            self.device,
-            return_char_alignments=False,
-        )
+        if not isinstance(output, dict):
+            raise TypeError("WhisperX model returned a non-dictionary output")
+        output = cast(dict[str, list[dict[str, list[Word]]]], output)
 
-        # return transcription
-        # return aligned_transcription
-        return aligned_transcription["word_segments"]
+        return [word for segment in output["segments"] for word in segment["words"]]
 
     def detect_profanity(
         self, word_segments: list[Word], user_list: list[str] | None

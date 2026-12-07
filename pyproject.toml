@@ -27,13 +27,14 @@ dependencies = [
     "celery>=5.7.0",
     "psycopg2>=2.9.13",
     "boto3>=1.44.19",
+    "replicate>=1.0.7",
 ]
 
 [tool.fastapi]
 entrypoint = "censor.main:app"
 
 [[tool.mypy.overrides]]
-module = ["censor.worker.audio_censor", "censor.worker.task", "censor.service.audio"]
+module = ["censor.worker.audio_censor", "censor.worker.task", "censor.service.audio", "censor.worker.object_storage"]
 disable_error_code = ["import-untyped"]
 
 [build-system]
