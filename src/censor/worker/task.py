@@ -103,8 +103,8 @@ def render_audio_task(self: AudioCensor, audio_id: str) -> None:
         output_file_path = f"censored_{audio.file_path}"
         try:
             self.render_audio(
-                input_path=get_file_path(audio.file_path),
-                output_path=get_file_path(output_file_path),
+                input_path=audio.file_path,
+                output_path=output_file_path,
                 word_segments=audio.transcription,
                 beep=audio.use_beep,
                 sound_effect_path=sound_effect_path,

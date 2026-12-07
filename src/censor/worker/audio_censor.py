@@ -1,5 +1,5 @@
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 from uuid import UUID
 
 import whisperx
@@ -10,11 +10,11 @@ from pydub.generators import Sine
 from sqlalchemy.orm import sessionmaker
 from sqlmodel import Session, create_engine
 
-from censor.config import settings
-from censor.database.models import Audio, AudioStatus
-
 # from rich import print_json
 from censor.api.schemas.audio import Word
+from censor.config import settings
+from censor.database.models import Audio, AudioStatus
+from censor.object_storage import storage
 
 
 class AudioCensor(Task):
@@ -114,7 +114,8 @@ class AudioCensor(Task):
         sound_effect_path: str | None = None,
     ) -> None:
         """Replace flagged words with a beep, sound effect, or silence."""
-        audio = AudioSegment.from_file(input_path)
+        # audio = AudioSegment.from_file(input_path)
+        audio = storage.download_audio(input_path)
         mute_intervals: list[tuple[int, int]] = []
 
         for segment in word_segments:
@@ -134,16 +135,17 @@ class AudioCensor(Task):
             else:
                 merged_intervals.append((start_ms, end_ms))
 
-        output_audio = audio
+        output_audio: AudioSegment = audio
         if merged_intervals:
             sound_effect: AudioSegment | None = None
             if not beep and sound_effect_path is not None:
-                sound_effect = (
-                    AudioSegment.from_file(sound_effect_path)
-                    .set_frame_rate(audio.frame_rate)
-                    .set_channels(audio.channels)
-                    .set_sample_width(audio.sample_width)
-                )
+                # sound_effect = (
+                #     AudioSegment.from_file(sound_effect_path)
+                #     .set_frame_rate(audio.frame_rate)
+                #     .set_channels(audio.channels)
+                #     .set_sample_width(audio.sample_width)
+                # )
+                sound_effect = storage.download_audio(sound_effect_path)
                 if sound_effect is None:
                     raise TypeError("sound_effect_path did not produce audio")
                 if not isinstance(sound_effect, AudioSegment):
@@ -153,10 +155,17 @@ class AudioCensor(Task):
                 if len(sound_effect) == 0:
                     raise ValueError("sound_effect_path must contain audio")
 
-            output_audio = audio[: merged_intervals[0][0]]
+            output_audio = cast(
+                AudioSegment,
+                audio[: merged_intervals[0][0]],
+            )
             for index, (start_ms, end_ms) in enumerate(merged_intervals):
                 if index > 0:
-                    output_audio += audio[merged_intervals[index - 1][1] : start_ms]
+                    gap = cast(
+                        AudioSegment,
+                        audio[merged_intervals[index - 1][1] : start_ms],
+                    )
+                    output_audio = output_audio + gap
                 if beep:
                     replacement = Sine(
                         1000,
@@ -181,8 +190,11 @@ class AudioCensor(Task):
                 replacement = replacement.set_channels(audio.channels).set_sample_width(
                     audio.sample_width,
                 )
-                output_audio += replacement
-            output_audio += audio[merged_intervals[-1][1] :]
+                output_audio = output_audio + replacement
+            output_audio = output_audio + cast(
+                AudioSegment,
+                audio[merged_intervals[-1][1] :],
+            )
 
         output_format = Path(output_path).suffix.lstrip(".").lower()
         if not output_format:
@@ -190,9 +202,11 @@ class AudioCensor(Task):
         if output_format == "m4a":
             output_format = "mp4"
 
-        output_audio.export(output_path, format=output_format)
+        # output_audio.export(output_path, format=output_format)
+        storage.upload_audio(audio, output_path, format=output_format)
 
     def on_failure(self, exc, task_id, args, kwargs, einfo):
+        del exc, task_id, einfo
         id = args[0] if args else kwargs.get("id")
         if id is not None:
             with self.session_local() as session:

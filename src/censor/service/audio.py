@@ -7,7 +7,9 @@ from sqlmodel.ext.asyncio.session import AsyncSession
 
 from censor.api.schemas.audio import CensorOptions, SubtitleOptions
 from censor.database.models import Audio, AudioStatus, SoundEffect, User
-from censor.utils import save_file
+from censor.object_storage import storage
+
+# from censor.utils import save_file
 from censor.worker.audio_censor import AudioCensor
 from censor.worker.task import celery_app
 
@@ -67,7 +69,10 @@ class AudioService:
                 detail="The uploaded audio file must have a filename",
             )
 
-        save_file(file)
+        # save_file(file)
+        storage.upload_file(
+            file.file, key=file.filename, content_type=file.content_type
+        )
 
         audio = Audio(  # pyright: ignore[reportGeneralTypeIssues]
             file_path=file.filename,

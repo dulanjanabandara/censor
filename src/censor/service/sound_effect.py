@@ -2,7 +2,9 @@ from fastapi import HTTPException, UploadFile, status
 from sqlmodel.ext.asyncio.session import AsyncSession
 
 from censor.database.models import SoundEffect, User
-from censor.utils import save_file
+from censor.object_storage import storage
+
+# from censor.utils import save_file
 
 
 class SoundEffectService:
@@ -16,7 +18,10 @@ class SoundEffectService:
                 detail="The uploaded sound effect must have a filename",
             )
 
-        save_file(file)
+        # save_file(file)
+        storage.upload_file(
+            file.file, key=file.filename, content_type=file.content_type
+        )
 
         sound_effect = SoundEffect(
             name=file.filename,
