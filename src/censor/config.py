@@ -13,6 +13,9 @@ class Settings(BaseSettings):
     R2_BUCKET_NAME: str
     R2_ENDPOINT_URL: str
     REPLICATE_API_TOKEN: str
+    POLAR_PRODUCT_ID: str
+    POLAR_API_TOKEN: str
+    POLAR_WEBHOOK_SECRET: str
 
     model_config = SettingsConfigDict(
         # env_file=Path(__file__).resolve().parents[2] / ".env",

@@ -3,6 +3,7 @@ from uuid import UUID
 
 from celery import chain
 from fastapi import HTTPException, UploadFile, status
+from pydub import AudioSegment
 from sqlmodel.ext.asyncio.session import AsyncSession
 
 from censor.api.schemas.audio import CensorOptions, SubtitleOptions
@@ -10,14 +11,16 @@ from censor.database.models import Audio, AudioStatus, SoundEffect, User
 from censor.object_storage import storage
 
 # from censor.utils import save_file
+from censor.service.user import UserService
 from censor.worker.audio_censor import AudioCensor
 from censor.worker.task import celery_app
 
 
 class AudioService:
-    def __init__(self, session: AsyncSession):
+    def __init__(self, session: AsyncSession, user_service: UserService):
         self.session = session
         self.ac = AudioCensor()
+        self.user_service = user_service
 
     async def get_audio(self, audio_id: UUID) -> Audio | None:
         return await self.session.get(Audio, audio_id)
@@ -69,6 +72,11 @@ class AudioService:
                 detail="The uploaded audio file must have a filename",
             )
 
+        duration = round(AudioSegment.from_file(file.file).duration_seconds)
+
+        required_credits = duration * 3
+        await self.user_service.deduct_credits(user, required_credits)
+
         # save_file(file)
         storage.upload_file(
             file.file, key=file.filename, content_type=file.content_type
@@ -76,6 +84,8 @@ class AudioService:
 
         audio = Audio(  # pyright: ignore[reportGeneralTypeIssues]
             file_path=file.filename,
+            duration=duration,
+            credits_reserved=required_credits,
             user_id=user.id,
             name=file.filename,
             user_list=options.user_list,
@@ -127,6 +137,11 @@ class AudioService:
                     status_code=status.HTTP_404_NOT_FOUND,
                     detail="Sound effect not found",
                 )
+
+        user_list_changed = audio.user_list != options.user_list
+        required_credits = audio.duration * (2 if user_list_changed else 1)
+        await self.user_service.deduct_credits(user, required_credits)
+        audio.credits_reserved += required_credits
 
         audio.user_list = options.user_list
         audio.use_beep = options.user_beep

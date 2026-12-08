@@ -17,6 +17,7 @@ class User(SQLModel, table=True):
     name: str
     email: str = Field(index=True, unique=True)
     password_hash: str
+    credits: int = Field(default=50)
 
     audios: list["Audio"] = Relationship(
         back_populates="user", sa_relationship_kwargs={"lazy": "selectin"}
@@ -48,6 +49,9 @@ class Audio(SQLModel, table=True):
     file_path: str
     censored_file_path: str | None = Field(default=None)
     status: AudioStatus = Field(default=AudioStatus.PENDING)
+    duration: int
+    credits_used: int = Field(default=0)
+    credits_reserved: int = Field(default=0)
     created_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
     updated_at: datetime = Field(
         default_factory=lambda: datetime.now(timezone.utc),

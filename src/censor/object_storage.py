@@ -23,6 +23,7 @@ class ObjectStorage:
         self.bucket_name = settings.R2_BUCKET_NAME
 
     def upload_file(self, file: BinaryIO, key: str, content_type: str | None) -> None:
+        file.seek(0)
         extra_args = {"ContentType": content_type} if content_type else None
         self.client.upload_fileobj(
             Fileobj=file,

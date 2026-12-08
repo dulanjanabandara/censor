@@ -43,6 +43,8 @@ def transcribe_audio_task(self: AudioCensor, audio_id: str) -> None:
             raise
 
         audio.transcription = transcription
+        audio.credits_reserved -= audio.duration
+        audio.credits_used += audio.duration
         session.add(audio)
         session.commit()
 
@@ -72,6 +74,8 @@ def detect_profanity_task(self: AudioCensor, audio_id: str) -> None:
             _mark_failed(session, audio)
             raise
 
+        audio.credits_reserved -= audio.duration
+        audio.credits_used += audio.duration
         session.add(audio)
         session.commit()
 
@@ -115,5 +119,7 @@ def render_audio_task(self: AudioCensor, audio_id: str) -> None:
 
         audio.censored_file_path = output_file_path
         audio.status = AudioStatus.COMPLETED
+        audio.credits_reserved -= audio.duration
+        audio.credits_used += audio.duration
         session.add(audio)
         session.commit()
